@@ -30,7 +30,6 @@ import ru.demetrious.deus.bot.app.api.anime.ImportAnimeOutbound;
 import ru.demetrious.deus.bot.domain.Anime;
 import ru.demetrious.deus.bot.domain.ImportAnimeContext;
 import ru.demetrious.deus.bot.domain.ImportAnimeContext.AnimeProjection;
-import ru.demetrious.deus.bot.domain.graphql.Request;
 
 import static java.net.URI.create;
 import static java.util.Objects.isNull;
@@ -44,6 +43,7 @@ import static org.apache.commons.lang3.RandomStringUtils.secure;
 import static ru.demetrious.deus.bot.adapter.output.anilist.dto.enums.MediaListStatusAnilist.COMPLETED;
 import static ru.demetrious.deus.bot.adapter.output.anilist.dto.enums.MediaTypeAnilist.ANIME;
 import static ru.demetrious.deus.bot.adapter.output.anilist.dto.query.MediaListCollectionQuery.PER_CHUNK;
+import static ru.demetrious.deus.bot.adapter.output.anilist.dto.query.PageQuery.MAX_PER_PAGE;
 import static ru.demetrious.deus.bot.domain.graphql.Request.createQueries;
 import static ru.demetrious.deus.bot.domain.graphql.Request.createQuery;
 import static ru.demetrious.deus.bot.utils.JacksonUtils.getMapper;
@@ -53,10 +53,8 @@ import static ru.demetrious.deus.bot.utils.JacksonUtils.getMapper;
 @Component
 public class AnilistAdapter implements ImportAnimeOutbound {
     private static final Supplier<String> RANDOM_KEY_SUPPLIER = () -> secure().nextAlphabetic(7);
-    private static final int PER_PAGE = 50;
-    private static final int PER_REQUEST = 150;
 
-    private final AnilistClient anilistClient;
+    private final AnilistRequestExecutor anilistRequestExecutor;
     private final AnimeAnilistMapper animeAnilistMapper;
 
     @Value("${SHIKIMORI_URL}")
@@ -95,21 +93,15 @@ public class AnilistAdapter implements ImportAnimeOutbound {
         List<Entries> toSkip = skipNewNotExisted(toUpdate, newMalIds);
 
         if (isNotEmpty(toUpdate)) {
-            partition(toUpdate, PER_REQUEST).stream()
-                .map(this::mapSaveMediaMutations)
-                .map(Request::createMutations)
-                .forEach(anilistClient::execute);
+            anilistRequestExecutor.execute(mapSaveMediaMutations(toUpdate), "Saving anime");
             log.info("Обновлены аниме для пользователя {}: {}", userId, toUpdate.size());
             log.trace("toUpdate: {}", toUpdate);
         }
 
         if (isNotEmpty(toDelete)) {
-            partition(toDelete, PER_REQUEST).stream()
-                .map(this::mapDeleteMediaMutations)
-                .map(Request::createMutations)
-                .forEach(anilistClient::execute);
+            anilistRequestExecutor.execute(mapDeleteMediaMutations(toDelete), "Deleting anime");
             log.info("Удалены аниме для пользователя {}: {}", userId, toDelete.size());
-            log.trace("toUpdate: {}", toDelete);
+            log.trace("toDelete: {}", toDelete);
         }
 
         return new ImportAnimeContext()
@@ -184,12 +176,12 @@ public class AnilistAdapter implements ImportAnimeOutbound {
     }
 
     private Map<Integer, Integer> getExistingNewIdsMap(List<Integer> malIdList) {
-        Map<String, PageQuery> anilistMap = partition(malIdList, PER_PAGE).stream()
+        Map<String, PageQuery> anilistMap = partition(malIdList, MAX_PER_PAGE).stream()
             .map(chunk -> new MediaQuery(ANIME, chunk))
-            .map(query -> new PageQuery(query, 1, PER_PAGE))
+            .map(query -> new PageQuery(query, 1, MAX_PER_PAGE))
             .collect(toMap(_ -> RANDOM_KEY_SUPPLIER.get(), identity()));
 
-        return anilistClient.execute(createQueries(anilistMap))
+        return anilistRequestExecutor.execute(createQueries(anilistMap), "GetExistingNewIdsMap")
             .getData().values().stream()
             .map(t -> getMapper().convertValue(t, PageMediaListResponse.class))
             .map(PageMediaListResponse::getMedia)
@@ -204,7 +196,7 @@ public class AnilistAdapter implements ImportAnimeOutbound {
         Map<Integer, Entries> entriesMapChunk;
         int chunk = 1;
         do {
-            entriesMapChunk = anilistClient.execute(createQuery(key, new MediaListCollectionQuery(userId, chunk++)))
+            entriesMapChunk = anilistRequestExecutor.execute(createQuery(key, new MediaListCollectionQuery(userId, chunk++)), "getOldAnimeMap")
                 .get(key, MediaListCollectionResponse.class)
                 .getLists().stream()
                 .map(Lists::getEntries)
