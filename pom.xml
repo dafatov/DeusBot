@@ -62,7 +62,7 @@
 
   <properties>
     <!-- Service -->
-    <revision>2.5.4</revision>
+    <revision>2.6.0</revision>
 
     <!-- Engines -->
     <java.version>25</java.version>
