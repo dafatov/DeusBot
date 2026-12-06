@@ -83,7 +83,6 @@ public class AnilistRequestExecutor {
         }
     }
 
-
     public Response execute(Request request, String stage) {
         return execute(request, stage, "N/A");
     }

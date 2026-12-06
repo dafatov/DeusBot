@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import lombok.Builder;
-import lombok.extern.slf4j.Slf4j;
 import ru.demetrious.deus.bot.app.impl.game.common.domain.ActionEvent;
 import ru.demetrious.deus.bot.app.impl.game.common.domain.ActionException;
 import ru.demetrious.deus.bot.app.impl.game.crossward.domain.CrossWardAction;
@@ -20,12 +19,16 @@ import static java.util.Arrays.stream;
 import static java.util.Objects.isNull;
 import static ru.demetrious.deus.bot.app.impl.game.crossward.domain.CrossWardSetting.SCORE_COEFFICIENT_FUNCTION;
 
-@Slf4j
 @Builder
 public record CrucifixSpell(int x, int y) implements Spell {
     private static final int MAX_STEP = 2;
     private static final int REQUIRED_CELLS_PER_STEP = 4;
     private static final int[][] DIRECTIONS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    @Override
+    public int getCost() {
+        return 2;
+    }
 
     @Override
     public boolean use(CrossWardInstance gameSession, CrossWardPlayer player, CrossWardActionContext ctx, ActionEvent<CrossWardAction, CrossWardPlayer> event) throws ActionException {
