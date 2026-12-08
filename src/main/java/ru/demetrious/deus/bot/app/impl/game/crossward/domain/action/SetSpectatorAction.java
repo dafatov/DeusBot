@@ -1,5 +1,6 @@
 package ru.demetrious.deus.bot.app.impl.game.crossward.domain.action;
 
+import org.jspecify.annotations.NonNull;
 import ru.demetrious.deus.bot.app.impl.game.common.domain.ActionEvent;
 import ru.demetrious.deus.bot.app.impl.game.common.domain.ActionException;
 import ru.demetrious.deus.bot.app.impl.game.crossward.domain.CrossWardAction;
@@ -9,11 +10,11 @@ import ru.demetrious.deus.bot.app.impl.game.crossward.domain.CrossWardPlayer;
 
 import static ru.demetrious.deus.bot.app.impl.game.crossward.domain.CrossWardAction.checkLocked;
 import static ru.demetrious.deus.bot.app.impl.game.crossward.domain.CrossWardAction.endPlayerPhase;
-import static ru.demetrious.deus.bot.app.impl.game.crossward.domain.CrossWardAction.tryFinishGame;
+import static ru.demetrious.deus.bot.app.impl.game.crossward.domain.CrossWardAction.finishGame;
 
 public record SetSpectatorAction(boolean spectator) implements CrossWardAction {
     @Override
-    public void perform(CrossWardInstance gameSession, CrossWardPlayer player, CrossWardActionContext ctx, ActionEvent<CrossWardAction, CrossWardPlayer> event) throws ActionException {
+    public void perform(@NonNull CrossWardInstance gameSession, @NonNull CrossWardPlayer player, @NonNull CrossWardActionContext ctx, @NonNull ActionEvent<CrossWardAction, CrossWardPlayer> event) throws ActionException {
         checkLocked(gameSession);
 
         if (spectator) {
@@ -23,16 +24,18 @@ public record SetSpectatorAction(boolean spectator) implements CrossWardAction {
             gameSession.getWords().stream()
                 .filter(f -> player.equals(f.getOwner()))
                 .forEach(word -> word.setOwner(null));
-            if (gameSession.getState().getCurrentPlayer().equals(player)) {
-                endPlayerPhase(gameSession, ctx);
-            }
         } else {
             player.setSpectator(false);
             gameSession.getActivePlayers().add(player);
         }
 
         if (gameSession.getActivePlayers().isEmpty()) {
-            tryFinishGame(gameSession, ctx, null);
+            finishGame(gameSession, ctx);
+            return;
+        }
+
+        if (spectator && player.equals(gameSession.getState().getCurrentPlayer())) {
+            endPlayerPhase(gameSession, ctx);
         }
     }
 }

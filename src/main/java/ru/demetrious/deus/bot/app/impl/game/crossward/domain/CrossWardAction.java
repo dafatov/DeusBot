@@ -2,7 +2,7 @@ package ru.demetrious.deus.bot.app.impl.game.crossward.domain;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonSubTypes.Type;
-import org.jetbrains.annotations.Nullable;
+import java.util.List;
 import ru.demetrious.deus.bot.app.impl.game.common.domain.Action;
 import ru.demetrious.deus.bot.app.impl.game.common.domain.ActionException;
 import ru.demetrious.deus.bot.app.impl.game.crossward.domain.action.GetStateAction;
@@ -14,10 +14,11 @@ import ru.demetrious.deus.bot.app.impl.game.crossward.domain.action.SkipTurnActi
 import ru.demetrious.deus.bot.app.impl.game.crossward.domain.action.StartGameAction;
 import ru.demetrious.deus.bot.app.impl.game.crossward.domain.action.UseSpellAction;
 import ru.demetrious.deus.bot.app.impl.game.crossward.domain.instance.State;
+import ru.demetrious.deus.bot.app.impl.game.crossward.domain.instance.Word;
 
 import static java.time.Duration.ofMinutes;
 import static java.util.Arrays.stream;
-import static java.util.Objects.isNull;
+import static java.util.Comparator.comparingInt;
 import static java.util.Objects.nonNull;
 import static org.apache.commons.lang3.function.Failable.asRunnable;
 import static ru.demetrious.deus.bot.app.impl.game.crossward.domain.CrossWardSetting.TARGET_SCORE;
@@ -44,25 +45,53 @@ public interface CrossWardAction extends Action<CrossWardPlayer, CrossWardInstan
     static void endPlayerPhase(CrossWardInstance gameSession, CrossWardActionContext ctx) throws ActionException {
         checkPhase(gameSession, PLAYING);
 
-        int currentIndex = gameSession.getActivePlayers().indexOf(gameSession.getState().getCurrentPlayer());
-        int nextIndex = (currentIndex + 1) % gameSession.getActivePlayers().size();
+        List<CrossWardPlayer> activePlayers = gameSession.getActivePlayers();
+        if (activePlayers.isEmpty()) {
+            finishGame(gameSession, ctx);
+            return;
+        }
 
-        gameSession.getState().setCurrentPlayer(gameSession.getActivePlayers().get(nextIndex));
+        int nextIndex = (activePlayers.indexOf(gameSession.getState().getCurrentPlayer()) + 1) % activePlayers.size();
+
+        gameSession.getState().setCurrentPlayer(activePlayers.get(nextIndex));
         gameSession.getState().setCurrentEnergy(2);
         gameSession.getState().setCurrentStreak(0);
         gameSession.placeWord();
+
+        if (tryFinishGame(gameSession, ctx)) {
+            return;
+        }
+
         ctx.startTimer(gameSession, ofMinutes(2), asRunnable(() -> endPlayerPhase(gameSession, ctx)));
     }
 
-    static boolean tryFinishGame(CrossWardInstance gameSession, CrossWardActionContext ctx, @Nullable CrossWardPlayer player) {
-        if (isNull(player) || player.getScore() >= TARGET_SCORE) {
-            gameSession.getState().setCurrentPlayer(player);
-            gameSession.getState().setPhase(FINISHED);
-            ctx.cancelTimer(gameSession.getTimer());
-            return true;
+    /**
+     * Завершает игру при выполнении любого из условий:
+     * <ul>
+     *   <li>Все слова на доске раскрыты;</li>
+     *   <li>Кто-то из активных игроков набрал {@code TARGET_SCORE}.</li>
+     * </ul>
+     * Победитель — игрок с максимальным счётом.
+     */
+    static boolean tryFinishGame(CrossWardInstance gameSession, CrossWardActionContext ctx) {
+        List<Word> words = gameSession.getWords();
+        boolean allRevealed = !words.isEmpty() && words.stream().allMatch(Word::isRevealed);
+        boolean scoreReached = gameSession.getActivePlayers().stream().anyMatch(p -> p.getScore() >= TARGET_SCORE);
+
+        if (!allRevealed && !scoreReached) {
+            return false;
         }
 
-        return false;
+        finishGame(gameSession, ctx);
+        return true;
+    }
+
+    static void finishGame(CrossWardInstance gameSession, CrossWardActionContext ctx) {
+        gameSession.getActivePlayers().stream()
+            .max(comparingInt(CrossWardPlayer::getScore))
+            .ifPresent(winner -> gameSession.getState().setCurrentPlayer(winner));
+        gameSession.getState().setPhase(FINISHED);
+        ctx.cancelTimer(gameSession.getTimer());
     }
 
     static void checkLocked(CrossWardInstance gameSession) throws ActionException {

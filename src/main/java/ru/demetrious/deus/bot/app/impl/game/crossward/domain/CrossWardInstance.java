@@ -6,9 +6,9 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.Synchronized;
@@ -64,19 +64,40 @@ public class CrossWardInstance extends Instance<CrossWardSetting, CrossWardPlaye
 
     @Synchronized
     private void placeWord(int count, @Nullable CrossWardPlayer owner, boolean revealed) {
-        AtomicInteger index = new AtomicInteger();
+        int placed = 0;
 
-        while (index.get() < count) {
-            String text = getAvailableWords().poll();
+        while (placed < count) {
+            int attempts = getAvailableWords().size();
 
-            tryPlaceWord(text, getWords(), getGrid())
-                .ifPresentOrElse(word -> {
+            if (attempts == 0) {
+                log.info("No more words available (placed {}/{})", placed, count);
+                break;
+            }
+
+            boolean success = false;
+            for (int i = 0; i < attempts; i++) {
+                String text = getAvailableWords().poll();
+                Optional<Word> result = tryPlaceWord(text, getWords(), getGrid());
+
+                if (result.isPresent()) {
+                    Word word = result.get();
+
                     log.trace("[Added] {}", word.getText());
-                    index.getAndIncrement();
                     word.setOwner(owner);
                     word.setRevealed(revealed);
                     word.getCells().forEach(cell -> cell.setRevealed(cell.isRevealed() || revealed));
-                }, () -> getAvailableWords().add(text));
+                    placed++;
+                    success = true;
+                    break;
+                }
+
+                getAvailableWords().add(text);
+            }
+
+            if (!success) {
+                log.info("Could not place more words (placed {}/{})", placed, count);
+                break;
+            }
         }
     }
 }
