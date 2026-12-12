@@ -696,6 +696,34 @@ sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/10-deus.sh
 docker run -d --restart always --name deus-bot-db -p 5432:5432 -e POSTGRES_USER=deus-bot-user -e POSTGRES_PASSWORD=<password> -e POSTGRES_DB=deus-bot -v "/db/deus-bot-db":/var/lib/postgresql/data postgres:16.3-alpine
 ```
 
+```bash
+nano /etc/nginx/conf.d/vpn.conf
+```
+
+Добавить/Заменить:
+
+```text
+location / {
+    proxy_pass http://127.0.0.1:8080;
+
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Host  $host;
+    proxy_set_header X-Forwarded-Port  443;
+
+    # ВАЖНО: жёстко https (см. пояснение выше)
+    proxy_set_header X-Forwarded-Proto https;
+
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade    $http_upgrade;
+    proxy_set_header Connection "upgrade";
+
+    proxy_read_timeout 3600s;
+    proxy_buffering    off;
+}
+```
+
 #### PreProduction
 
 ```bash

@@ -305,9 +305,12 @@ jobs:
             SHIKIMORI_GRAPHQL_PATH=${{ vars.SHIKIMORI_GRAPHQL_PATH }}
             SHIKIMORI_URL=${{ vars.SHIKIMORI_URL }}
             YT_CIPHER_URL=${{ vars.YT_CIPHER_URL }}
+            
+            # For nginx
+            SERVER_FORWARD_HEADERS_STRATEGY=framework
             ENV_EOF
             
-            docker run -d -p 443:8080 -m ${{ env.CONTAINER_MEMORY_LIMIT }} -v ${{ env.IMAGE_NAME }}-cache:/cache-data -v /opt/ssl/deus.bot.nu:/ssl/deus.bot.nu:ro \
+            docker run -d -p 127.0.0.1:8080:8080 -m ${{ env.CONTAINER_MEMORY_LIMIT }} -v ${{ env.IMAGE_NAME }}-cache:/cache-data -v /opt/ssl/deus.bot.nu:/ssl/deus.bot.nu:ro \
               --tmpfs /tmp:rw,exec,uid=10000,gid=10000,mode=0755\
               --pull always \
               --restart always \
@@ -315,7 +318,7 @@ jobs:
               --user 10000:10000  \
               --env-file /tmp/env.list \
             ${{ needs.install.outputs.url }}
-
+  
 
   merge:
     runs-on: ubuntu-latest
