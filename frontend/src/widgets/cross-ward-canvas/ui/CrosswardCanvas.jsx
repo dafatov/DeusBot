@@ -21,7 +21,8 @@ export const CrosswordCanvas = ({
                                   selectedWord,
                                   setSelectedWord,
                                   historyHighlight,
-                                  setHistoryHighlight
+                                  setHistoryHighlight,
+                                  showHiddenLetters
                                 }) => {
   const canvasRef = useRef(null);
   const {containerRef, scale, offsetX, offsetY, resetView, moveToView, isDragging} = usePanZoom();
@@ -74,6 +75,7 @@ export const CrosswordCanvas = ({
     activeCell,
     activeSpell,
     historyHighlight,
+    showHiddenLetters,
   );
 
   useEffect(() => {

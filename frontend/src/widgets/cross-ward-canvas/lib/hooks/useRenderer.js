@@ -36,6 +36,7 @@ export const useRenderer = (
   activeCell,
   activeSpell,
   historyHighlight,
+  showHiddenLetters,
 ) => {
   const drawWordSelection = useCallback((ctx, wordId, preview = true) => {
     const word = words?.[wordId];
@@ -124,10 +125,12 @@ export const useRenderer = (
   const drawLetter = useCallback((ctx, current, j, i) => {
     const manualLetter = manualLetters?.[`${j + shift.x},${i + shift.y}`];
 
+    if (!showHiddenLetters && current && !current.revealed) return;
+
     if (!current && !manualLetter) return;
 
     drawSymbol(ctx, j, i, current?.letter ?? manualLetter ?? '', !current?.letter && manualLetter ? color : NEUTRAL_WORD_COLOR);
-  }, [manualLetters, shift, color, drawSymbol]);
+  }, [showHiddenLetters, manualLetters, shift, color, drawSymbol]);
 
   const drawBackground = useCallback((ctx, current, j, i) => {
     ctx.save();
