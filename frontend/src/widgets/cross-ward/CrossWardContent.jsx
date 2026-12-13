@@ -1,5 +1,6 @@
 import {useGame} from '@entities/game/lib/hooks';
 import {CrossWardControl} from '@features/game-control';
+import {SpectatorLetterToggle} from '@features/spectator-letter-visibility/ui/SpectatorLetterToggle';
 import {Stack} from '@mui/material';
 import {useAutoResetState} from '@shared/lib/auto-reset-state/hooks';
 import {PanZoomProvider} from '@shared/lib/pan-zoom/PanZoomProvider';
@@ -14,10 +15,11 @@ import {submitWord, useSpell} from './model/submitWordService';
 
 export const CrossWardContent = () => {
   const {send} = useSocket();
-  const {gameId, phase, me: {isHost}, grid: {shift}} = useGame();
+  const {gameId, phase, me: {isHost, isSpectator}, grid: {shift}} = useGame();
 
   const [activeSpell, setActiveSpell] = useState(null);
   const [selectedWord, setSelectedWord] = useState();
+  const [showHiddenLetters, setShowHiddenLetters] = useState(false);
   const [historyHighlight, setHistoryHighlight] = useAutoResetState(2000);
 
   const handleWordSubmit = (wordId, word) => {
@@ -55,10 +57,14 @@ export const CrossWardContent = () => {
           setSelectedWord={setSelectedWord}
           historyHighlight={historyHighlight}
           setHistoryHighlight={setHistoryHighlight}
+          showHiddenLetters={showHiddenLetters}
         />
       </PanZoomProvider>
       {isHost
         ? <CrossWardControl/>
+        : <></>}
+      {isSpectator
+        ? <SpectatorLetterToggle showHiddenLetters={showHiddenLetters} onToggle={() => setShowHiddenLetters(v => !v)}/>
         : <></>}
     </Stack>
   );
